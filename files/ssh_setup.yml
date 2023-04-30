@@ -1,0 +1,42 @@
+# All credit to @vitabanks and https://github.com/vitabaks/postgresql_cluster contributors for this implementation
+# I've added it to my repo so I can find it easier
+
+---
+- hosts: all
+
+  tasks:
+  - name: ssh_keys | Ensure ssh key are created for "{{ ssh_test_user }}" user on test server
+    user:
+      name: "{{ ssh_test_user }}"
+      generate_ssh_key: true
+      ssh_key_bits: 2048
+      ssh_key_file: .ssh/id_rsa
+
+  - name: ssh_keys | Get public ssh key from test server
+    slurp:
+      src: "~{{ ssh_test_user }}/.ssh/id_rsa.pub"
+    register: server_sshkey
+    changed_when: false
+
+  - name: ssh_keys | Add test ssh key in "~"{{ ssh_test_user }}"/.ssh/authorized_keys" on database servers
+    authorized_key:
+      user: "{{ ssh_test_user }}"
+      state: present
+      key: "{{ hostvars[item].server_sshkey['content'] | b64decode }}"
+    loop: "{{ groups['servers'] }}"
+
+  - name: known_hosts | Get public ssh keys of hosts (ssh-keyscan)
+    command: "ssh-keyscan -trsa -p {{ ansible_ssh_port | default(22) }} {{ item }}"
+    loop: "{{ groups['all'] }}"
+    register: ssh_known_host_keyscan
+    changed_when: false
+
+  - name: known_hosts | add ssh public keys in "~{{ ssh_test_user }}/.ssh/known_hosts" on test server
+    become: true
+    become_user: "{{ ssh_test_user }}"
+    known_hosts:
+      host: "{{ item.item }}"
+      key: "{{ item.stdout }}"
+      path: "~{{ ssh_test_user }}/.ssh/known_hosts"
+    no_log: true
+    loop: "{{ ssh_known_host_keyscan.results }}"
