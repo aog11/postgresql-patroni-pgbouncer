@@ -1,9 +1,5 @@
-<<<<<<< HEAD
 # All credit to @vitabanks and https://github.com/vitabaks/postgresql_cluster contributors for this implementation
 # I've added it to my repo so I can find it easier
-=======
-# Credit to @vitabanks and https://github.com/vitabaks/postgresql_cluster contributors for the inspiration
->>>>>>> 006b53709171d059c3566b79fa038e7a80e83a6c
 
 ---
 - hosts: all
