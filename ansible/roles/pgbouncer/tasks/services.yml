@@ -1,0 +1,18 @@
+---
+
+- name: Stopping and disabling firewalld service
+  systemd:
+    name: firewalld
+    state: stopped
+    enabled: false
+
+- name: Starting consul-template service
+  systemd:
+    state: restarted
+    name: consul-template
+    daemon_reload: yes
+
+- name: Starting PgBouncer service
+  systemd:
+    name: pgbouncer
+    state: restarted

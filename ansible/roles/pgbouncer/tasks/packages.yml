@@ -1,0 +1,39 @@
+---
+
+- name: "Installing PostgreSQL {{ postgres_version }} RPM key"
+  rpm_key:
+    state: present
+    key: "{{ postgres_rpm_key }}"
+
+- name: "Installing PostgreSQL {{ postgres_version }} repo"
+  package:
+    name: "{{ postgres_repo_url }}"
+    state: present
+
+- name: Disabling default postgresql module
+  copy:
+    dest: /etc/dnf/modules.d/postgresql.module
+    content: |
+      [postgresql]
+      name=postgresql
+      stream=
+      profiles=
+      state=disabled
+    mode: "0644"
+
+- name: "Installing PostgreSQL {{ postgres_version }} and PgBouncer packages"
+  package:
+    name: "{{ item.name }}"
+    state: "{{ item.state }}"
+    update_cache: yes
+  with_items:
+    - "{{ pgbouncer_system_packages }}"
+
+- name: Installing pgbouncer modules
+  pip:
+    name: "{{ item.name }}"
+    state: "{{ item.state }}"
+    executable: pip3
+    umask: "0022"
+  with_items:
+    - "{{ pgbouncer_pip_modules }}"

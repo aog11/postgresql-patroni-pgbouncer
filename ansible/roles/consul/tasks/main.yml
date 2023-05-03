@@ -1,0 +1,42 @@
+---
+
+- name: Clearing /etc/yum.repos.d/hashicorp.repo
+  file:
+    path: /etc/yum.repos.d/hashicorp.repo
+    state: absent
+
+- name: Installing yum-utils package
+  package:
+    name: yum-utils
+    state: present
+
+- name: Adding HashiCorp Linux repository
+  command: yum-config-manager --add-repo "{{ hashicorp_repo_url }}"
+
+- name: Installing Consul
+  package:
+    name: consul
+    state: latest
+
+- name: Copying consul config file
+  template:
+    src: consul-config.json.j2
+    dest: /etc/consul.d/config.json
+    mode: "0644"
+
+- name: Installing unzip
+  package:
+    name: unzip
+    state: latest
+
+- name: Downloading consul-template binary
+  unarchive: 
+    src: "{{ consul_template_url }}"
+    dest: /usr/local/bin
+    remote_src: yes
+    mode: "0755"
+
+- name: Restarting Consul service
+  systemd:
+    name: consul
+    state: restarted

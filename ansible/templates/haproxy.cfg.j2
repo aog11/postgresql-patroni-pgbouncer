@@ -1,0 +1,37 @@
+#jinja2: lstrip_blocks: True
+global
+    maxconn 150
+
+defaults
+    log global
+    mode tcp
+    retries 2
+    timeout client 30m
+    timeout connect 4s
+    timeout server 30m
+    timeout check 5s
+
+listen stats
+    mode http
+    bind *:{{ haproxy_frontend_port }}
+    stats enable
+    stats uri /
+
+listen consul
+    bind *:{{ haproxy_consul_backend_port }}
+    balance roundrobin
+    http-check expect status 200
+    default-server inter 3s fall 3 rise 2 on-marked-down shutdown-sessions
+    {% for host in groups[lookup('vars','consul_hosts_group_name')] %}
+    {% set ip_addr = hostvars[host]['ansible_default_ipv4']['address'] %}
+    server {{host}}_{{ consul_port }} {{ ip_addr }}:{{ consul_port }} maxconn 150 check port {{ consul_port }}
+    {% endfor %}
+
+listen postgres
+    bind *:{{ haproxy_postgres_backend_port }}
+    balance roundrobin
+    default-server inter 3s fall 3 rise 2 on-marked-down shutdown-sessions
+    {% for host in groups[lookup('vars','pgbouncer_hosts_group_name')] %}
+    {% set ip_addr = hostvars[host]['ansible_default_ipv4']['address'] %}
+    server {{host}}_{{ pgbouncer_port }} {{ ip_addr }}:{{ pgbouncer_port }} maxconn 150 check port {{ pgbouncer_port }}
+    {% endfor %}

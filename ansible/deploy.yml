@@ -1,0 +1,34 @@
+- import_playbook: firewalld.yml
+
+- name: Consul installation
+  hosts: consul_servers
+  vars_files:
+    - vars/main.yml
+  become: true
+  tags: ['consul']
+
+  roles: 
+    - name: consul
+
+- import_playbook: haproxy.yml
+  tags: ['haproxy']
+
+- name: PostgreSQL installation
+  hosts: postgres_servers
+  vars_files:
+    - vars/main.yml
+  become: true
+  tags: ['postgres-patroni']
+
+  roles: 
+    - name: postgres-patroni
+
+- name: PgBouncer installation
+  hosts: pgbouncer_servers
+  vars_files:
+    - vars/main.yml
+  become: true
+  tags: ['pgbouncer']
+
+  roles: 
+    - name: pgbouncer

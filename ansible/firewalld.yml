@@ -1,0 +1,9 @@
+---
+- hosts: all
+
+  tasks:
+  - name: Stop and disable firewalld service 
+    systemd:
+      name: firewalld
+      state: stopped
+      enabled: false

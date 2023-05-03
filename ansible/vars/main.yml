@@ -1,0 +1,56 @@
+---
+# PostgreSQL Variables
+postgres_hosts_group_name: "postgres_servers"
+postgres_version: 12
+postgres_rpm_key: "https://apt.postgresql.org/pub/repos/yum/RPM-GPG-KEY-PGDG-{{ postgres_version }}"
+postgres_repo_url: "https://download.postgresql.org/pub/repos/yum/reporpms/EL-8-x86_64/pgdg-redhat-repo-latest.noarch.rpm"
+postgres_superuser: postgres
+postgres_superuser_password: patronisuperuser
+
+# Patroni Variables
+patroni_dcs: "consul"
+patroni_dcs_port: 8500
+patroni_scope: "patronicluster"
+patroni_namespace: "db"
+patroni_config_dir: /etc/patroni
+patroni_config_file: "{{ patroni_config_dir }}/{{ postgres_server }}.yml"
+patroni_log_dir: /etc/patroni/log
+patroni_port: 8008
+
+patroni_system_packages:
+  - { name: "gcc",           state: "present"}
+  - { name: "python3-devel", state: "present"}
+  - { name: "make",          state: "present"}
+
+patroni_pip_modules:
+  - { name: "urllib3",                      state: "present"}
+  - { name: "jq",                           state: "present"}
+  - { name: "psycopg",                      state: "present"}
+  - { name: "requests",                     state: "present"}
+  - { name: "patroni[{{ patroni_dcs }}]",   state: "present"}
+
+# Consul Variables
+consul_hosts_group_name: "consul_servers"
+hashicorp_repo_url: "https://rpm.releases.hashicorp.com/RHEL/hashicorp.repo"
+consul_template_url: "https://releases.hashicorp.com/consul-template/0.31.0/consul-template_0.31.0_linux_amd64.zip"
+consul_server: 127.0.0.1
+consul_port: 8500
+
+# PgBouncer Variables
+pgbouncer_hosts_group_name: "pgbouncer_servers"
+pgbouncer_system_packages:
+  - { name: "postgresql{{ postgres_version }}", state: "present"}
+  - { name: "libpq-devel",                      state: "present"}
+  - { name: "pgbouncer",                        state: "latest"}
+
+pgbouncer_pip_modules:
+  - { name: "python-consul", state: "present"}
+  - { name: "psycopg2",      state: "present"}
+
+pgbouncer_port: 6432
+
+# HAProxy Variables
+haproxy_vm_name: "haproxy-vm"
+haproxy_frontend_port: 31334
+haproxy_postgres_backend_port: 31333
+haproxy_consul_backend_port: "{{ patroni_dcs_port }}"

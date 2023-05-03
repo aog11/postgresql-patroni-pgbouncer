@@ -1,0 +1,22 @@
+---
+
+- import_tasks: packages.yml
+
+- name: Check current Patroni cluster leader
+  command: consul kv get "{{ patroni_namespace }}"/"{{ patroni_scope }}"/leader
+  register: consul_output
+
+- name: Define Patroni cluster leader
+  set_fact:
+    patroni_leader: "{{ consul_output.stdout }}"
+
+# - name: Find Patroni cluster leader
+#   set_fact:
+#     patroni_leader: "{{ lookup('community.general.consul_kv', '{{ patroni_namespace }}/{{ patroni_scope }}/leader', host=inventory_hostname ) }}"
+#   loop: "{{ groups[consul_hosts_group_name] }}"
+
+- import_tasks: config_files.yml
+
+-  import_tasks: db_users.yml
+
+- import_tasks: services.yml

@@ -1,0 +1,90 @@
+#jinja2: lstrip_blocks: True
+scope: {{ patroni_scope }}
+namespace: /{{ patroni_namespace}}/
+name: {{ postgres_server }}
+
+{% if patroni_log_config |length > 0 %}
+log:
+  {% for item in patroni_log_config %}
+  {{ item.option }}: {{ item.value }}
+  {% endfor %}
+{% endif %}
+
+restapi:
+    listen: 0.0.0.0:{{ patroni_port }}
+    connect_address: {{ postgres_server }}:{{ patroni_port }}
+
+{{ patroni_dcs }}:
+    host: {{ haproxy_vm_name }}:{{ patroni_dcs_port }}
+
+bootstrap:
+  dcs:
+    ttl: 30
+    loop_wait: 10
+    retry_timeout: 10
+    maximum_lag_on_failover: 1048576
+    postgresql:
+      {% if patroni_bootstrap_dcs_postgresql_parameters |d([], true) |length > 0 %}
+       parameters:
+       {% for param in patroni_bootstrap_dcs_postgresql_parameters %}
+        {{ param.option }}: {{ param.value }}
+       {% endfor %}
+      {% endif %}
+    
+  initdb:
+  - encoding: UTF8
+  - data-checksums
+  
+  pg_hba:
+  - local all all  peer
+  {% for host in groups[lookup('vars','postgres_hosts_group_name')] %}
+  {% set ip_addr = hostvars[host]['ansible_default_ipv4']['address'] %}
+  {% set ip_addr_mask = (hostvars[host]['ansible_default_ipv4']['address'] + '/' + hostvars[host]['ansible_default_ipv4']['netmask']) | ipaddr('prefix') %}
+  {% for user in patroni_postgresql_users %}
+  {% if user.type == 'replication' %}
+  - host replication {{ user.username }} {{ ip_addr }}/{{ ip_addr_mask }} md5
+  {% endif %}
+  {% endfor %}
+  {% endfor %}
+  - host all all 0.0.0.0/0 md5
+
+  {% if patroni_postgresql_users |d([], true) |length > 0 %}
+  users:
+  {% for user in patroni_postgresql_users %}
+    {{ user.username }}:
+      password: {{ user.password }}
+      {% if user.options |d([], true) |length > 0 %}
+      options:
+       {% for option in user.options %}
+        - {{ option }}
+      {% endfor %}
+     {% endif %}
+  {% endfor %}
+  {% endif %}
+ 
+postgresql:
+  listen: {{ postgres_server }}:5432
+  connect_address: {{ postgres_server }}:5432
+  data_dir: {{ postgres_data_dir }}
+  bin_dir: {{ postgres_bin_dir }}
+  pgpass: /var/lib/pgsql/{{ postgres_version }}/.pgpass
+  authentication:
+    {% for role in patroni_postgresql_users %}
+    {{ role.type }}:
+      username: {{ role.username }}
+      password: {{ role.password }}
+    {% endfor %}
+  create_replica_methods:
+    - basebackup
+  {% if patroni_postgresql_parameters |d([], true) |length > 0 %}
+  parameters:
+  {% for param in patroni_postgresql_parameters %}
+    {{ param.option }}: {{ param.value }}
+  {% endfor %}
+  {% endif %}
+
+tags:
+    nofailover: false
+    noloadbalance: false
+    clonefrom: false
+    nosync: false

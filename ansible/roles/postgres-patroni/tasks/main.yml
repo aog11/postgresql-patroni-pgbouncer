@@ -1,0 +1,4 @@
+---
+- import_tasks: postgresql.yml
+
+- import_tasks: patroni.yml

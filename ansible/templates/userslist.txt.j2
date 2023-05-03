@@ -1,0 +1,6 @@
+#jinja2: lstrip_blocks: True
+{% for query in userslist.query_all_results %}
+{% for user in query %}
+{{ user.users | replace("\\", "") }}
+{% endfor %}
+{% endfor %}

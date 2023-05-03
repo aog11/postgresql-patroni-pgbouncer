@@ -1,0 +1,22 @@
+[postgres_servers]
+postgres-server-1
+postgres-server-2
+
+[etcd_servers]
+etcd-server-1
+
+[consul_servers]
+postgres-server-1
+postgres-server-2
+etcd-server-1
+
+[pgbouncer_servers]
+postgres-server-1
+postgres-server-2
+etcd-server-1
+
+[haproxy_server]
+etcd-server-1
+
+[all:vars]
+ansible_user = 'dbadmin'

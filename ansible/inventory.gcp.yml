@@ -1,0 +1,11 @@
+---
+plugin: gcp_compute
+projects:
+  - dbre-assignment
+auth_kind: application
+hostnames:
+  - name
+keyed_groups:
+  - key: tags['items']
+    prefix: ''
+    separator: ''

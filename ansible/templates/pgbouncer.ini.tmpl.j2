@@ -1,0 +1,14 @@
+#jinja2: lstrip_blocks: True
+[databases]
+{% set kv = lookup('vars','patroni_namespace')+ "/" + lookup('vars','patroni_scope') + "/" +  "leader" %}
+* = host={% raw %}{{ key {% endraw %}{{ kv }} {% raw %}}}{% endraw %}
+
+[pgbouncer]
+pool_mode = session
+listen_port = {{ pgbouncer_port }}
+listen_addr = *
+auth_type = hba
+auth_hba_file = /etc/pgbouncer/pg_hba.conf
+auth_file = /etc/pgbouncer/userlist.txt
+logfile = /var/log/pgbouncer/pgbouncer.log
+pidfile = /var/run/pgbouncer/pgbouncer.pid

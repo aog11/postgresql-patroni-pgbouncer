@@ -1,0 +1,50 @@
+---
+
+- name: Creating patroni directories
+  file:
+    path: "{{ item }}"
+    owner: postgres
+    group: postgres
+    mode: '0755'
+    state: directory
+  with_items:
+    - "{{ patroni_config_dir }}"
+    - "{{ patroni_log_dir }}"
+
+- name: Copy patroni configuration files to nodes
+  template:
+    src: patroni.yml.j2
+    dest: "/etc/patroni/{{ postgres_server }}.yml"
+    owner: postgres
+    group: postgres
+    mode: '0600'
+
+- name: Creating patroni unit file
+  template:
+    src: patroni.service.j2
+    dest: /etc/systemd/system/patroni.service
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Installing patroni system packages
+  package:
+    name: "{{ item.name }}"
+    state: "{{ item.state }}"
+  with_items:
+    - "{{ patroni_system_packages }}"
+
+- name: Installing patroni modules
+  pip:
+    name: "{{ item.name }}"
+    state: "{{ item.state }}"
+    executable: pip3
+    umask: "0022"
+  with_items:
+    - "{{ patroni_pip_modules }}"
+
+- name: Starting patroni service
+  systemd:
+    state: restarted
+    daemon_reload: true
+    name: patroni

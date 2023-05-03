@@ -1,0 +1,32 @@
+---
+postgres_server: "{{ inventory_hostname }}"
+postgres_packages:
+  - "postgresql{{ postgres_version }}-server"
+  - "postgresql{{ postgres_version }}-contrib"
+  - "postgresql{{ postgres_version }}-libs"
+postgres_data_dir: "/var/lib/pgsql/{{ postgres_version }}/main"
+postgres_bin_dir: "/usr/pgsql-{{ postgres_version }}/bin/"
+
+patroni_log_config:
+  - { option: "level",           value: "INFO" }
+  - { option: "dir",             value: "{{ patroni_log_dir }}" }
+
+patroni_bootstrap_dcs_postgresql_parameters:
+  - { option: "max_locks_per_transaction", value: "64" }
+  - { option: "max_worker_processes",      value: "8" }
+  - { option: "max_prepared_transactions", value: "0" }
+  - { option: "wal_level",                 value: "replica" }
+  - { option: "wal_log_hints",             value: "on" }
+  - { option: "track_commit_timestamp",    value: "off" }
+  - { option: "max_wal_senders",           value: "10" }
+  - { option: "max_replication_slots",     value: "10" }
+  - { option: "wal_keep_segments",         value: "8" }
+  - { option: "logging_collector",         value: "'on'"}
+  - { option: "log_filename",              value: "postgresql-%Y-%m-%d.log"}
+
+patroni_postgresql_users:
+  - { type: "superuser",   username: "{{ postgres_superuser }}",   password: "{{ postgres_superuser_password }}",   options: [] }
+  - { type: "replication", username: "patronirpl", password: "patronireplicauser", options: ['replication'] }
+
+patroni_postgresql_parameters:
+  - { option: "unix_socket_directories", value: "/var/run/postgresql" }
