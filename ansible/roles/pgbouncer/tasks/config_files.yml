@@ -1,48 +1,14 @@
 ---
 
-- name: Copying pgbouncer template file
+# A changed listen_port/listen_addr needs a restart; everything else in these
+# files is picked up by a reload without dropping client connections.
+- name: Copying pgbouncer.ini
   template:
     src: pgbouncer.ini.j2
     dest: /etc/pgbouncer/pgbouncer.ini
-    mode: 0644
-    owner: pgbouncer
-
-- name: Replacing placehoder value of db host
-  replace:
-    path: /etc/pgbouncer/pgbouncer.ini
-    regexp: 'pgsql_leader_node'
-    replace: "{{ patroni_leader }}"     
-
-- name: Creating consul-template directories
-  file:
-    path: /etc/consul-template/{{item}}/
-    state: directory
-    mode: 0755
-    owner: pgbouncer
-  loop:
-    - conf.d
-    - templates
-
-- name: Copying pgbouncer template file for consul-template
-  template:
-    src: pgbouncer.ini.tmpl.j2
-    dest: /etc/consul-template/templates/pgbouncer.ini.tmpl
     mode: "0644"
     owner: pgbouncer
-
-- name: Copying pgbouncer.conf for consul-template
-  copy:
-    src: pgbouncer.conf
-    dest: /etc/consul-template/conf.d/pgbouncer.conf
-    mode: "0644"
-    owner: pgbouncer
-
-- name: Copying consul-template service file
-  copy:
-    src: consul-template.service
-    dest: /etc/systemd/system/consul-template.service
-    mode: "0644"
-    owner: pgbouncer
+  notify: Reload pgbouncer
 
 - name: Creating pg_hba.conf file for PgBouncer
   copy:
@@ -51,4 +17,4 @@
       host all all 0.0.0.0/0 md5
     mode: "0644"
     owner: pgbouncer
-
+  notify: Reload pgbouncer

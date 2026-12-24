@@ -1,15 +1,31 @@
 ---
+# Supported operating systems: RHEL-family (RHEL, Rocky, AlmaLinux, CentOS
+# Stream, Oracle Linux) in these major versions. Checked by the preflight play.
+os_supported_major_versions: [8, 9, 10]
+
 # PostgreSQL Variables
 postgres_hosts_group_name: "postgres_servers"
-postgres_version: 12
-postgres_rpm_key: "https://apt.postgresql.org/pub/repos/yum/RPM-GPG-KEY-PGDG-{{ postgres_version }}"
-postgres_repo_url: "https://download.postgresql.org/pub/repos/yum/reporpms/EL-8-x86_64/pgdg-redhat-repo-latest.noarch.rpm"
+# Major version for NEW clusters. Supported: see postgres_supported_versions.
+# Changing it on an existing cluster is not an upgrade: the preflight check in
+# deploy.yml stops the run if it doesn't match the version already on disk.
+postgres_version: 17
+postgres_supported_versions: [14, 15, 16, 17, 18]
+postgres_rpm_key: "https://download.postgresql.org/pub/repos/yum/keys/PGDG-RPM-GPG-KEY-RHEL"
+# Built from host facts, e.g. EL-9-aarch64 on Rocky Linux 9 ARM
+postgres_repo_url: "https://download.postgresql.org/pub/repos/yum/reporpms/EL-{{ ansible_distribution_major_version }}-{{ ansible_architecture }}/pgdg-redhat-repo-latest.noarch.rpm"
+# Address PostgreSQL listens on; PgBouncer on the same node connects to it
+postgres_server: "{{ inventory_hostname }}"
+postgres_port: 5432
 postgres_superuser: postgres
 postgres_superuser_password: patronisuperuser
+postgres_dbadmin: dbadmin
+postgres_dbadmin_password: dbadmin123*1
 
 # Patroni Variables
+# Patroni release installed with pip. Changing it on a running cluster upgrades
+# Patroni in maintenance mode (see deploy.yml), without restarting PostgreSQL.
+patroni_version: "4.1.6"
 patroni_dcs: "consul"
-patroni_dcs_port: 8500
 patroni_scope: "patronicluster"
 patroni_namespace: "db"
 patroni_config_dir: /etc/patroni
@@ -18,39 +34,59 @@ patroni_log_dir: /etc/patroni/log
 patroni_port: 8008
 
 patroni_system_packages:
+  - { name: "python3-pip",   state: "present"}
   - { name: "gcc",           state: "present"}
   - { name: "python3-devel", state: "present"}
   - { name: "make",          state: "present"}
 
+# Patroni itself is installed separately, pinned to patroni_version
 patroni_pip_modules:
   - { name: "urllib3",                      state: "present"}
   - { name: "jq",                           state: "present"}
   - { name: "psycopg",                      state: "present"}
   - { name: "requests",                     state: "present"}
-  - { name: "patroni[{{ patroni_dcs }}]",   state: "present"}
 
 # Consul Variables
 consul_hosts_group_name: "consul_servers"
+# Packages are installed with "state: present" so re-runs never upgrade them.
+# Pin a version here (e.g. "consul-1.16.2") to control what gets installed.
+consul_package: "consul"
 hashicorp_repo_url: "https://rpm.releases.hashicorp.com/RHEL/hashicorp.repo"
-consul_template_url: "https://releases.hashicorp.com/consul-template/0.31.0/consul-template_0.31.0_linux_amd64.zip"
 consul_server: 127.0.0.1
 consul_port: 8500
 
 # PgBouncer Variables
+# Must contain the same hosts as postgres_servers: each PgBouncer only talks to
+# the PostgreSQL on its own node (checked by the preflight play)
 pgbouncer_hosts_group_name: "pgbouncer_servers"
+pgbouncer_package: "pgbouncer"
+# python3-psycopg2 is required by the postgresql_query module
 pgbouncer_system_packages:
-  - { name: "postgresql{{ postgres_version }}", state: "present"}
-  - { name: "libpq-devel",                      state: "present"}
-  - { name: "pgbouncer",                        state: "latest"}
-
-pgbouncer_pip_modules:
-  - { name: "python-consul", state: "present"}
-  - { name: "psycopg2",      state: "present"}
+  - "postgresql{{ postgres_version }}"
+  - "python3-psycopg2"
+  - "{{ pgbouncer_package }}"
+pgbouncer_log: /var/log/pgbouncer/pgbouncer.log
+pgbouncer_pid: /var/run/pgbouncer/pgbouncer.pid
+pgbouncer_userslist: /etc/pgbouncer/userlist.txt
 
 pgbouncer_port: 6432
+# Also used as HAProxy's per-server maxconn, so HAProxy never queues more
+# clients on a node than its PgBouncer accepts
+pgbouncer_max_client_conn: 100
+
+pgbouncer_user: pgbouncer
+pgbouncer_user_password: pgbouncer
 
 # HAProxy Variables
-haproxy_vm_name: "haproxy-vm"
-haproxy_frontend_port: 31334
-haproxy_postgres_backend_port: 31333
-haproxy_consul_backend_port: "{{ patroni_dcs_port }}"
+haproxy_package: "haproxy"
+haproxy_stats_port: 31333
+# Read-write traffic, routed to the node whose Patroni reports /primary
+haproxy_primary_port: 31334
+# Read-only traffic, balanced across replicas that are less than
+# haproxy_max_replica_lag behind. Use "/read-only" as the check to also send
+# reads to the primary when no replica is healthy.
+haproxy_replicas_port: 31335
+haproxy_max_replica_lag: "16MB"
+haproxy_replicas_check: "/replica?lag={{ haproxy_max_replica_lag }}"
+# Every node sits in both listeners, but only one of them sends it traffic
+haproxy_maxconn: "{{ (groups[pgbouncer_hosts_group_name] | length) * pgbouncer_max_client_conn + 100 }}"

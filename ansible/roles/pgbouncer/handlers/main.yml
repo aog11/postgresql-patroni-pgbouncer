@@ -1,0 +1,8 @@
+---
+
+# PgBouncer re-reads pgbouncer.ini and userlist.txt on reload
+# without dropping client connections.
+- name: Reload pgbouncer
+  systemd:
+    name: pgbouncer
+    state: reloaded

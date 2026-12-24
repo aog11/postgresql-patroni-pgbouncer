@@ -1,8 +1,7 @@
-#jinja2: lstrip_blocks: True
 {
-    "advertise_addr": "{{ hostvars[inventory_hostname]['ansible_default_ipv4']['address'] }}",
-    "bind_addr": "{{ hostvars[inventory_hostname]['ansible_default_ipv4']['address'] }}",
-    "bootstrap_expect": 3,
+    "advertise_addr": "{{ ansible_host }}",
+    "bind_addr": "{{ ansible_host }}",
+    "bootstrap_expect": {{ groups[consul_hosts_group_name] | length }},
     "client_addr": "0.0.0.0",
     "domain": "consul",
     "enable_script_checks": true,
@@ -14,24 +13,7 @@
     "leave_on_terminate": true,
     "log_level": "INFO",
     "rejoin_after_leave": true,
-    "retry_join": [
-                    {% for host in groups[lookup('vars','consul_hosts_group_name')] %}
-                    {% if not loop.last %}
-                    "{{ host }}",
-                    {% else %}
-                    "{{ host }}"
-                    {% endif %}
-                    {% endfor %}
-                  ],
+    "retry_join": {{ groups[consul_hosts_group_name] | to_json }},
     "server": true,
-    "start_join": [
-                    {% for host in groups[lookup('vars','consul_hosts_group_name')] %}
-                    {% if not loop.last %}
-                    "{{ host }}",
-                    {% else %}
-                    "{{ host }}"
-                    {% endif %}
-                    {% endfor %}
-                  ],
     "ui": true
 }

@@ -1,0 +1,4 @@
+#!/bin/bash
+set -e
+
+{{ postgres_bin_dir }}/psql "$1" -v ON_ERROR_STOP=1 -f /etc/patroni/post_init.sql

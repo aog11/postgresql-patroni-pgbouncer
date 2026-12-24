@@ -1,4 +1,10 @@
 ---
+# Imported here rather than declared as a role dependency, because a
+# dependency would also run on every include_role ... tasks_from (preflight,
+# maintenance restart).
+- import_role:
+    name: pgdg_repo
+
 - import_tasks: postgresql.yml
 
 - import_tasks: patroni.yml

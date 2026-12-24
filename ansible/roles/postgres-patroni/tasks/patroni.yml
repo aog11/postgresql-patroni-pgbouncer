@@ -1,5 +1,25 @@
 ---
 
+- name: Installing patroni system packages
+  package:
+    name: "{{ patroni_system_packages | map(attribute='name') | list }}"
+    state: present
+
+- name: Installing patroni modules
+  pip:
+    name: "{{ item.name }}"
+    state: "{{ item.state }}"
+    executable: pip3
+    umask: "0022"
+  loop: "{{ patroni_pip_modules }}"
+
+- name: "Installing patroni {{ patroni_version }}"
+  pip:
+    name: "patroni[{{ patroni_dcs }}]=={{ patroni_version }}"
+    executable: pip3
+    umask: "0022"
+  register: patroni_pip
+
 - name: Creating patroni directories
   file:
     path: "{{ item }}"
@@ -7,17 +27,34 @@
     group: postgres
     mode: '0755'
     state: directory
-  with_items:
+  loop:
     - "{{ patroni_config_dir }}"
     - "{{ patroni_log_dir }}"
+
+- name: Copy patroni post_init shell script
+  template:
+    src: post_init.sh.j2
+    dest: "{{ patroni_config_dir }}/post_init.sh"
+    owner: postgres
+    group: postgres
+    mode: '0750'
+
+- name: Copy patroni post_init SQL script
+  template:
+    src: post_init.sql.j2
+    dest: "{{ patroni_config_dir }}/post_init.sql"
+    owner: postgres
+    group: postgres
+    mode: '0644'
 
 - name: Copy patroni configuration files to nodes
   template:
     src: patroni.yml.j2
-    dest: "/etc/patroni/{{ postgres_server }}.yml"
+    dest: "{{ patroni_config_file }}"
     owner: postgres
     group: postgres
     mode: '0600'
+  notify: Reload patroni
 
 - name: Creating patroni unit file
   template:
@@ -26,25 +63,49 @@
     owner: root
     group: root
     mode: '0644'
+  register: patroni_unit
 
-- name: Installing patroni system packages
-  package:
-    name: "{{ item.name }}"
-    state: "{{ item.state }}"
-  with_items:
-    - "{{ patroni_system_packages }}"
-
-- name: Installing patroni modules
-  pip:
-    name: "{{ item.name }}"
-    state: "{{ item.state }}"
-    executable: pip3
-    umask: "0022"
-  with_items:
-    - "{{ patroni_pip_modules }}"
-
-- name: Starting patroni service
+- name: Starting and enabling patroni service
   systemd:
-    state: restarted
-    daemon_reload: true
     name: patroni
+    state: started
+    enabled: true
+    daemon_reload: true
+  register: patroni_start
+
+# A running Patroni only picks up a new release or unit file after a restart.
+# A freshly started one already runs them. The restart itself happens in
+# maintenance mode in deploy.yml, so PostgreSQL keeps running.
+- name: Flagging Patroni for a restart
+  set_fact:
+    patroni_restart_required: "{{ (patroni_pip.changed or patroni_unit.changed) and not patroni_start.changed }}"
+
+# bootstrap.dcs only applies when a cluster is created; this applies the
+# dynamic settings to an existing cluster too. Any member serves /config.
+- name: Reading the dynamic Patroni configuration
+  uri:
+    url: "http://127.0.0.1:{{ patroni_port }}/config"
+    return_content: true
+  register: patroni_dynamic_config
+  until: patroni_dynamic_config.status == 200
+  retries: 60
+  delay: 5
+  run_once: true
+
+- name: Enabling Patroni failsafe mode
+  uri:
+    url: "http://127.0.0.1:{{ patroni_port }}/config"
+    method: PATCH
+    body_format: json
+    body:
+      failsafe_mode: true
+  when: not (patroni_dynamic_config.json.failsafe_mode | default(false) | bool)
+  changed_when: true
+  run_once: true
+
+- name: Adding alias for patronicl
+  blockinfile:
+    path: /var/lib/pgsql/.bash_profile
+    marker: "# {mark} ANSIBLE MANAGED"
+    block: |
+      alias patronictl="patronictl -c {{ patroni_config_file }}"

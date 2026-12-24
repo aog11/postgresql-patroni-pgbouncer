@@ -1,0 +1,34 @@
+Vagrant.configure("2") do |config|
+  config.vm.box = "bento/rockylinux-9"
+
+  pubkey = File.read(File.expand_path("~/.ssh/id_rsa.pub")).strip
+
+  config.vm.define "db2" do |db2|
+    db2.vm.hostname = "db2"
+
+    # Bridged onto your Wi-Fi / 10.x network
+    db2.vm.network "public_network",
+      bridge: "Intel(R) Wireless-AC 9462",
+      ip: "10.0.0.101",
+      netmask: "255.255.255.0"
+
+    db2.vm.provider "virtualbox" do |vb|
+      vb.name = "db2"
+      vb.memory = 2048
+      vb.cpus = 2
+    end
+
+  config.vm.boot_timeout = 180
+
+    db2.vm.provision "shell", inline: <<-SHELL
+      id -u dbadmin &>/dev/null || useradd -m -s /bin/bash -G wheel dbadmin
+      install -d -m 700 -o dbadmin -g dbadmin /home/dbadmin/.ssh
+      echo "#{pubkey}" > /home/dbadmin/.ssh/authorized_keys
+      chown dbadmin:dbadmin /home/dbadmin/.ssh/authorized_keys
+      chmod 600 /home/dbadmin/.ssh/authorized_keys
+      restorecon -R /home/dbadmin/.ssh
+      echo "dbadmin ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/dbadmin
+      chmod 440 /etc/sudoers.d/dbadmin
+    SHELL
+  end
+end

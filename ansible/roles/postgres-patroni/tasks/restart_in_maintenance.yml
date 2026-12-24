@@ -1,0 +1,43 @@
+---
+# Restarts Patroni on the nodes flagged by patroni.yml (new release or unit
+# file) without touching PostgreSQL: in maintenance mode ("pause") Patroni
+# neither stops PostgreSQL on shutdown nor triggers a failover, and on start
+# it adopts the running PostgreSQL instance.
+
+- name: Collecting the nodes that need a Patroni restart
+  set_fact:
+    patroni_restart_hosts: >-
+      {{ ansible_play_hosts
+         | map('extract', hostvars)
+         | selectattr('patroni_restart_required', 'defined')
+         | selectattr('patroni_restart_required')
+         | map(attribute='inventory_hostname') | list }}
+  run_once: true
+
+- name: Restarting Patroni in maintenance mode
+  when: patroni_restart_hosts | length > 0
+  block:
+    - name: Pausing the Patroni cluster
+      command: /usr/local/bin/patronictl -c {{ patroni_config_file }} pause --wait
+      run_once: true
+
+    - name: Restarting patroni service
+      systemd:
+        name: patroni
+        state: restarted
+      when: inventory_hostname in patroni_restart_hosts
+
+    - name: Waiting for Patroni to report the configured version
+      uri:
+        url: "http://127.0.0.1:{{ patroni_port }}/patroni"
+        return_content: true
+      register: patroni_status
+      until: patroni_status.status == 200 and patroni_status.json.patroni.version == patroni_version
+      retries: 30
+      delay: 2
+      when: inventory_hostname in patroni_restart_hosts
+
+  always:
+    - name: Resuming the Patroni cluster
+      command: /usr/local/bin/patronictl -c {{ patroni_config_file }} resume --wait
+      run_once: true

@@ -1,6 +1,10 @@
 #jinja2: lstrip_blocks: True
+# Managed by Ansible.
+# Each node runs Patroni and a PgBouncer that pools connections to its local
+# PostgreSQL. HAProxy routes to the PgBouncers, but decides where to send
+# traffic by asking each node's Patroni REST API about its role.
 global
-    maxconn 150
+    maxconn {{ haproxy_maxconn }}
 
 defaults
     log global
@@ -13,25 +17,28 @@ defaults
 
 listen stats
     mode http
-    bind *:{{ haproxy_frontend_port }}
+    bind *:{{ haproxy_stats_port }}
     stats enable
     stats uri /
 
-listen consul
-    bind *:{{ haproxy_consul_backend_port }}
-    balance roundrobin
+# Read-write: only the current primary passes the check. When it stops being
+# primary, its sessions are cut so clients reconnect to the new one.
+listen primary
+    bind *:{{ haproxy_primary_port }}
+    option httpchk OPTIONS /primary
     http-check expect status 200
     default-server inter 3s fall 3 rise 2 on-marked-down shutdown-sessions
-    {% for host in groups[lookup('vars','consul_hosts_group_name')] %}
-    {% set ip_addr = hostvars[host]['ansible_default_ipv4']['address'] %}
-    server {{host}}_{{ consul_port }} {{ ip_addr }}:{{ consul_port }} maxconn 150 check port {{ consul_port }}
+    {% for host in groups[pgbouncer_hosts_group_name] %}
+    server {{ host }} {{ hostvars[host]['ansible_host'] }}:{{ pgbouncer_port }} maxconn {{ pgbouncer_max_client_conn }} check port {{ patroni_port }}
     {% endfor %}
 
-listen postgres
-    bind *:{{ haproxy_postgres_backend_port }}
+# Read-only: replicas that are running and not lagging too far behind.
+listen replicas
+    bind *:{{ haproxy_replicas_port }}
     balance roundrobin
+    option httpchk OPTIONS {{ haproxy_replicas_check }}
+    http-check expect status 200
     default-server inter 3s fall 3 rise 2 on-marked-down shutdown-sessions
-    {% for host in groups[lookup('vars','pgbouncer_hosts_group_name')] %}
-    {% set ip_addr = hostvars[host]['ansible_default_ipv4']['address'] %}
-    server {{host}}_{{ pgbouncer_port }} {{ ip_addr }}:{{ pgbouncer_port }} maxconn 150 check port {{ pgbouncer_port }}
+    {% for host in groups[pgbouncer_hosts_group_name] %}
+    server {{ host }} {{ hostvars[host]['ansible_host'] }}:{{ pgbouncer_port }} maxconn {{ pgbouncer_max_client_conn }} check port {{ patroni_port }}
     {% endfor %}

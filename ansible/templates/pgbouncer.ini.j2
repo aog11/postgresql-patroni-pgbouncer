@@ -1,13 +1,19 @@
-#jinja2: lstrip_blocks: True
+# Managed by Ansible.
+# PgBouncer only pools connections to the PostgreSQL instance on this node.
+# HAProxy decides which node gets read-write or read-only traffic by asking
+# each node's Patroni REST API whether it is the primary or a replica.
 [databases]
-* = host={{ patroni_leader }}
+* = host={{ postgres_server }} port={{ postgres_port }}
 
 [pgbouncer]
+admin_users= {{ pgbouncer_user }}
 pool_mode = session
-listen_port = 6432
 listen_addr = *
-auth_type = hba
-auth_hba_file = /etc/pgbouncer/pg_hba.conf
-auth_file = /etc/pgbouncer/userlist.txt
-logfile = /var/log/pgbouncer/pgbouncer.log
-pidfile = /var/run/pgbouncer/pgbouncer.pid
+listen_port = {{ pgbouncer_port }}
+max_client_conn = {{ pgbouncer_max_client_conn }}
+auth_file = {{ pgbouncer_userslist }}
+auth_dbname = postgres
+auth_user = {{ pgbouncer_user }}
+auth_query = SELECT uname, phash FROM {{ pgbouncer_user }}.user_lookup($1)
+logfile = {{ pgbouncer_log }}
+pidfile = {{ pgbouncer_pid }}

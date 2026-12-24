@@ -1,0 +1,8 @@
+---
+
+# Patroni re-reads its configuration on SIGHUP, so config changes never need
+# a restart of the service (which would stop PostgreSQL on that node).
+- name: Reload patroni
+  systemd:
+    name: patroni
+    state: reloaded

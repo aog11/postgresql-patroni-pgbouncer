@@ -1,17 +1,9 @@
 ---
-
-- name: Obtain user list
-  postgresql_query:
-    db: postgres
-    login_user: "{{ postgres_superuser }}"
-    login_password: "{{ postgres_superuser_password }}"
-    login_host: "{{ patroni_leader }}"
-    query: SELECT concat('\"', usename, '\" \"', passwd, '\"') users FROM pg_shadow
-  register: userslist
-
 - name: Create users file
   template:
     src: userslist.txt.j2
-    dest: /etc/pgbouncer/userlist.txt
+    dest: "{{ pgbouncer_userslist }}"
     mode: "0640"
     owner: pgbouncer
+  no_log: true
+  notify: Reload pgbouncer

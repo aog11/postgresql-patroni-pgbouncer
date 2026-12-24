@@ -1,0 +1,9 @@
+---
+# Install with: ansible-galaxy collection install -r requirements.yml
+# The ansible.utils ipaddr filter also needs "netaddr" on the control node:
+#   pip install netaddr
+collections:
+  - name: ansible.posix         # selinux
+  - name: ansible.utils         # ipaddr filter in patroni.yml.j2
+  - name: community.postgresql  # postgresql_query
+  - name: google.cloud          # gcp_compute inventory plugin

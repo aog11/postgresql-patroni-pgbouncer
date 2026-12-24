@@ -1,0 +1,50 @@
+---
+- name: Shutdown postgres hosts
+  hosts: postgres_servers
+  gather_facts: true
+
+  tasks:
+    - name: Identify leader node
+      shell: consul kv get db/patronicluster/leader
+      register: leader
+      run_once: true
+
+    - name: Leader node
+      debug:
+        msg: Leader node was {{ leader.stdout }}
+      run_once: true
+  
+    - name: Stop patroni on replica node
+      systemd_service:
+        state: stopped
+        name: patroni
+      when: inventory_hostname != leader.stdout
+
+    - name: Stop replica node
+      community.general.shutdown:
+        msg: "Shutting down {{ inventory_hostname }}"
+      when: inventory_hostname != leader.stdout
+
+    - name: Stop patorni service on leader node
+      systemd_service:
+        state: stopped
+        name: patroni
+      when: inventory_hostname == leader.stdout
+
+    - name: Stop leader node
+      community.general.shutdown:
+        msg: "Shutting down {{ inventory_hostname }}"
+      when: inventory_hostname == leader.stdout
+  
+  tags: postgres
+
+- name: Shutdown haproxy host
+  hosts: haproxy_server
+  gather_facts: true
+
+  tasks:
+    - name: Stop node
+      community.general.shutdown:
+        msg: "Shutting down {{ inventory_hostname }}"
+  
+  tags: haproxy

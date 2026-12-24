@@ -1,6 +1,0 @@
-project                  = "dbre-assignment"
-region                   = "us-east1"
-zone                     = "us-east1-b"
-pgsql_vm_name            = "postgres-vm"
-consul_vm_name           = "consul-vm"
-haproxy_vm_name          = "haproxy-vm"

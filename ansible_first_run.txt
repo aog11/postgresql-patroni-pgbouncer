@@ -1,0 +1,414 @@
+antonifco@DESKTOP-TB68RSK:~/postgresql-patroni-pgbouncer/ansible$ time ansible-playbook -i inventory deploy.yml
+
+PLAY [Preflight checks] ****************************************************************************************************************************************************************
+
+TASK [Gathering Facts] *****************************************************************************************************************************************************************
+ok: [haproxy]
+ok: [db3]
+ok: [db2]
+ok: [db1]
+
+TASK [Checking the operating system] ***************************************************************************************************************************************************
+ok: [db1]
+ok: [db2]
+ok: [db3]
+ok: [haproxy]
+
+TASK [Checking that every PostgreSQL node also runs PgBouncer] *************************************************************************************************************************
+ok: [db1]
+
+TASK [Checking PostgreSQL version] *****************************************************************************************************************************************************
+skipping: [haproxy]
+
+TASK [postgres-patroni : Checking that the PostgreSQL version is supported] ************************************************************************************************************
+ok: [db1]
+
+TASK [postgres-patroni : Looking for an existing Patroni configuration] ****************************************************************************************************************
+ok: [db3]
+ok: [db2]
+ok: [db1]
+
+TASK [postgres-patroni : Reading the existing Patroni configuration] *******************************************************************************************************************
+skipping: [db1]
+skipping: [db2]
+skipping: [db3]
+
+TASK [postgres-patroni : Looking for the version of the existing data directory] *******************************************************************************************************
+skipping: [db1]
+skipping: [db2]
+skipping: [db3]
+
+TASK [postgres-patroni : Reading the version of the existing data directory] ***********************************************************************************************************
+skipping: [db1]
+skipping: [db2]
+skipping: [db3]
+
+TASK [postgres-patroni : Checking that postgres_version matches the existing cluster] **************************************************************************************************
+skipping: [db1]
+skipping: [db2]
+skipping: [db3]
+
+PLAY [Disable firewalld] ***************************************************************************************************************************************************************
+
+TASK [Gathering Facts] *****************************************************************************************************************************************************************
+ok: [haproxy]
+ok: [db3]
+ok: [db2]
+ok: [db1]
+
+TASK [Gathering service facts] *********************************************************************************************************************************************************
+ok: [db1]
+ok: [db2]
+ok: [db3]
+ok: [haproxy]
+
+TASK [Stop and disable firewalld service] **********************************************************************************************************************************************
+changed: [haproxy]
+changed: [db1]
+changed: [db3]
+changed: [db2]
+
+PLAY [Add hosts entries] ***************************************************************************************************************************************************************
+
+TASK [Gathering Facts] *****************************************************************************************************************************************************************
+ok: [db2]
+ok: [db1]
+ok: [db3]
+
+TASK [Add cluster hosts to /etc/hosts] *************************************************************************************************************************************************
+changed: [db3]
+changed: [db1]
+changed: [db2]
+
+PLAY [Consul installation] *************************************************************************************************************************************************************
+
+TASK [Gathering Facts] *****************************************************************************************************************************************************************
+ok: [db1]
+ok: [db2]
+ok: [db3]
+
+TASK [consul : Adding HashiCorp Linux repository] **************************************************************************************************************************************
+changed: [db2]
+changed: [db1]
+changed: [db3]
+
+TASK [consul : Installing Consul] ******************************************************************************************************************************************************
+changed: [db1]
+changed: [db2]
+changed: [db3]
+
+TASK [consul : Copying consul config file] *********************************************************************************************************************************************
+changed: [db3]
+changed: [db2]
+changed: [db1]
+
+TASK [consul : Starting and enabling Consul service] ***********************************************************************************************************************************
+changed: [db1]
+changed: [db3]
+changed: [db2]
+
+TASK [consul : Flagging Consul for a rolling restart] **********************************************************************************************************************************
+ok: [db1]
+ok: [db2]
+ok: [db3]
+
+PLAY [Consul rolling restart] **********************************************************************************************************************************************************
+
+TASK [Restarting Consul when needed] ***************************************************************************************************************************************************
+skipping: [db1]
+
+PLAY [Consul rolling restart] **********************************************************************************************************************************************************
+
+TASK [Restarting Consul when needed] ***************************************************************************************************************************************************
+skipping: [db2]
+
+PLAY [Consul rolling restart] **********************************************************************************************************************************************************
+
+TASK [Restarting Consul when needed] ***************************************************************************************************************************************************
+skipping: [db3]
+
+PLAY [Gathering facts of the backend hosts] ********************************************************************************************************************************************
+
+TASK [Gathering Facts] *****************************************************************************************************************************************************************
+ok: [db1]
+ok: [db3]
+ok: [db2]
+ok: [haproxy]
+
+PLAY [HAProxy installation] ************************************************************************************************************************************************************
+
+TASK [Gathering Facts] *****************************************************************************************************************************************************************
+ok: [haproxy]
+
+TASK [Setting SELinux in Permissive mode] **********************************************************************************************************************************************
+changed: [haproxy]
+
+TASK [Installing HAProxy package] ******************************************************************************************************************************************************
+changed: [haproxy]
+
+TASK [Copying haproxy.cfg] *************************************************************************************************************************************************************
+changed: [haproxy]
+
+TASK [Starting and enabling HAProxy service] *******************************************************************************************************************************************
+changed: [haproxy]
+
+RUNNING HANDLER [Reload haproxy] *******************************************************************************************************************************************************
+changed: [haproxy]
+
+PLAY [PostgreSQL installation] *********************************************************************************************************************************************************
+
+TASK [Gathering Facts] *****************************************************************************************************************************************************************
+ok: [db2]
+ok: [db3]
+ok: [db1]
+
+TASK [pgdg_repo : Installing PGDG RPM key] *********************************************************************************************************************************************
+changed: [db2]
+changed: [db3]
+changed: [db1]
+
+TASK [pgdg_repo : Installing PGDG repo] ************************************************************************************************************************************************
+changed: [db2]
+changed: [db1]
+changed: [db3]
+
+TASK [pgdg_repo : Pin PGDG repos to the major release] *********************************************************************************************************************************
+changed: [db2]
+changed: [db3]
+changed: [db1]
+
+TASK [pgdg_repo : Disabling default postgresql module] *********************************************************************************************************************************
+changed: [db2]
+changed: [db1]
+changed: [db3]
+
+TASK [postgres-patroni : Installing PostgreSQL 17 packages] ****************************************************************************************************************************
+changed: [db2]
+changed: [db3]
+changed: [db1]
+
+TASK [postgres-patroni : Creating postgres data directory] *****************************************************************************************************************************
+changed: [db3]
+changed: [db2]
+changed: [db1]
+
+TASK [postgres-patroni : Disabling postgres service] ***********************************************************************************************************************************
+ok: [db2]
+ok: [db3]
+ok: [db1]
+
+TASK [postgres-patroni : Installing patroni system packages] ***************************************************************************************************************************
+changed: [db2]
+changed: [db1]
+changed: [db3]
+
+TASK [postgres-patroni : Installing patroni modules] ***********************************************************************************************************************************
+ok: [db2] => (item={'name': 'urllib3', 'state': 'present'})
+ok: [db3] => (item={'name': 'urllib3', 'state': 'present'})
+ok: [db1] => (item={'name': 'urllib3', 'state': 'present'})
+changed: [db2] => (item={'name': 'jq', 'state': 'present'})
+changed: [db3] => (item={'name': 'jq', 'state': 'present'})
+changed: [db1] => (item={'name': 'jq', 'state': 'present'})
+changed: [db2] => (item={'name': 'psycopg', 'state': 'present'})
+changed: [db3] => (item={'name': 'psycopg', 'state': 'present'})
+changed: [db1] => (item={'name': 'psycopg', 'state': 'present'})
+ok: [db2] => (item={'name': 'requests', 'state': 'present'})
+ok: [db3] => (item={'name': 'requests', 'state': 'present'})
+ok: [db1] => (item={'name': 'requests', 'state': 'present'})
+
+TASK [postgres-patroni : Installing patroni 4.1.6] *************************************************************************************************************************************
+changed: [db2]
+changed: [db3]
+changed: [db1]
+
+TASK [postgres-patroni : Creating patroni directories] *********************************************************************************************************************************
+changed: [db2] => (item=/etc/patroni)
+changed: [db3] => (item=/etc/patroni)
+changed: [db1] => (item=/etc/patroni)
+changed: [db2] => (item=/etc/patroni/log)
+changed: [db3] => (item=/etc/patroni/log)
+changed: [db1] => (item=/etc/patroni/log)
+
+TASK [postgres-patroni : Copy patroni post_init shell script] **************************************************************************************************************************
+changed: [db2]
+changed: [db1]
+changed: [db3]
+
+TASK [postgres-patroni : Copy patroni post_init SQL script] ****************************************************************************************************************************
+changed: [db2]
+changed: [db3]
+changed: [db1]
+
+TASK [postgres-patroni : Copy patroni configuration files to nodes] ********************************************************************************************************************
+changed: [db2]
+changed: [db1]
+changed: [db3]
+
+TASK [postgres-patroni : Creating patroni unit file] ***********************************************************************************************************************************
+changed: [db2]
+changed: [db3]
+changed: [db1]
+
+TASK [postgres-patroni : Starting and enabling patroni service] ************************************************************************************************************************
+changed: [db2]
+changed: [db3]
+changed: [db1]
+
+TASK [postgres-patroni : Flagging Patroni for a restart] *******************************************************************************************************************************
+ok: [db1]
+ok: [db2]
+ok: [db3]
+
+TASK [postgres-patroni : Reading the dynamic Patroni configuration] ********************************************************************************************************************
+FAILED - RETRYING: [db1]: Reading the dynamic Patroni configuration (60 retries left).
+ok: [db1]
+
+TASK [postgres-patroni : Enabling Patroni failsafe mode] *******************************************************************************************************************************
+skipping: [db1]
+
+TASK [postgres-patroni : Adding alias for patronicl] ***********************************************************************************************************************************
+changed: [db3]
+changed: [db2]
+changed: [db1]
+
+RUNNING HANDLER [postgres-patroni : Reload patroni] ************************************************************************************************************************************
+changed: [db2]
+changed: [db3]
+changed: [db1]
+
+TASK [Applying Patroni upgrades and unit changes] **************************************************************************************************************************************
+
+TASK [postgres-patroni : Collecting the nodes that need a Patroni restart] *************************************************************************************************************
+ok: [db1]
+
+TASK [postgres-patroni : Pausing the Patroni cluster] **********************************************************************************************************************************
+skipping: [db1]
+
+TASK [postgres-patroni : Restarting patroni service] ***********************************************************************************************************************************
+skipping: [db1]
+skipping: [db2]
+skipping: [db3]
+
+TASK [postgres-patroni : Waiting for Patroni to report the configured version] *********************************************************************************************************
+skipping: [db1]
+skipping: [db2]
+skipping: [db3]
+
+TASK [postgres-patroni : Resuming the Patroni cluster] *********************************************************************************************************************************
+skipping: [db1]
+
+PLAY [PgBouncer installation] **********************************************************************************************************************************************************
+
+TASK [Gathering Facts] *****************************************************************************************************************************************************************
+ok: [db2]
+ok: [db3]
+ok: [db1]
+
+TASK [pgdg_repo : Installing PGDG RPM key] *********************************************************************************************************************************************
+ok: [db2]
+ok: [db3]
+ok: [db1]
+
+TASK [pgdg_repo : Installing PGDG repo] ************************************************************************************************************************************************
+ok: [db2]
+ok: [db3]
+ok: [db1]
+
+TASK [pgdg_repo : Pin PGDG repos to the major release] *********************************************************************************************************************************
+ok: [db2]
+ok: [db3]
+ok: [db1]
+
+TASK [pgdg_repo : Disabling default postgresql module] *********************************************************************************************************************************
+ok: [db2]
+ok: [db3]
+ok: [db1]
+
+TASK [pgbouncer : Installing PostgreSQL 17 and PgBouncer packages] *********************************************************************************************************************
+changed: [db2]
+changed: [db3]
+changed: [db1]
+
+TASK [pgbouncer : Checking for a consul-template service from earlier deployments] *****************************************************************************************************
+ok: [db2]
+ok: [db3]
+ok: [db1]
+
+TASK [pgbouncer : Stopping and disabling consul-template] ******************************************************************************************************************************
+skipping: [db1]
+skipping: [db2]
+skipping: [db3]
+
+TASK [pgbouncer : Removing consul-template files] **************************************************************************************************************************************
+ok: [db2] => (item=/etc/systemd/system/consul-template.service)
+ok: [db3] => (item=/etc/systemd/system/consul-template.service)
+ok: [db1] => (item=/etc/systemd/system/consul-template.service)
+ok: [db2] => (item=/etc/consul-template)
+ok: [db3] => (item=/etc/consul-template)
+ok: [db1] => (item=/etc/consul-template)
+ok: [db2] => (item=/opt/consul-template)
+ok: [db3] => (item=/opt/consul-template)
+ok: [db1] => (item=/opt/consul-template)
+ok: [db2] => (item=/usr/local/bin/consul-template)
+ok: [db3] => (item=/usr/local/bin/consul-template)
+ok: [db1] => (item=/usr/local/bin/consul-template)
+
+TASK [pgbouncer : Reloading systemd after removing the consul-template unit] ***********************************************************************************************************
+skipping: [db1]
+skipping: [db2]
+skipping: [db3]
+
+TASK [pgbouncer : Copying pgbouncer.ini] ***********************************************************************************************************************************************
+changed: [db2]
+changed: [db3]
+changed: [db1]
+
+TASK [pgbouncer : Creating pg_hba.conf file for PgBouncer] *****************************************************************************************************************************
+changed: [db2]
+changed: [db3]
+changed: [db1]
+
+TASK [pgbouncer : Create users file] ***************************************************************************************************************************************************
+changed: [db2]
+changed: [db3]
+changed: [db1]
+
+TASK [pgbouncer : Starting and enabling PgBouncer service] *****************************************************************************************************************************
+changed: [db2]
+changed: [db1]
+changed: [db3]
+
+RUNNING HANDLER [pgbouncer : Reload pgbouncer] *****************************************************************************************************************************************
+changed: [db2]
+changed: [db3]
+changed: [db1]
+
+PLAY RECAP *****************************************************************************************************************************************************************************
+db1                        : ok=52   changed=29   unreachable=0    failed=0    skipped=12   rescued=0    ignored=0
+db2                        : ok=48   changed=29   unreachable=0    failed=0    skipped=9    rescued=0    ignored=0
+db3                        : ok=48   changed=29   unreachable=0    failed=0    skipped=9    rescued=0    ignored=0
+haproxy                    : ok=12   changed=6    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0
+
+
+real    10m21.743s
+user    0m48.714s
+sys     0m20.633s
+antonifco@DESKTOP-TB68RSK:~/postgresql-patroni-pgbouncer/ansible$ ssh db2
+
+This system is built by the Bento project by Chef Software
+More information can be found at https://github.com/chef/bento
+
+Use of this system is acceptance of the OS vendor EULA and License Agreements.
+Activate the web console with: systemctl enable --now cockpit.socket
+
+Last login: Thu Dec 24 15:52:24 2026 from 10.0.0.121
+[dbadmin@db2 ~]$ sudo su - postgres
+[postgres@db2 ~]$ patronictl list patronicluster
++ Cluster: patronicluster (7722898286482276677) ---------+-----+------------+-----+
+| Member | Host | Role    | State     | TL | Receive LSN | Lag | Replay LSN | Lag |
++--------+------+---------+-----------+----+-------------+-----+------------+-----+
+| db1    | db1  | Replica | streaming |  1 |   0/403B960 |   0 |  0/403B960 |   0 |
+| db2    | db2  | Leader  | running   |  1 |             |     |            |     |
+| db3    | db3  | Replica | streaming |  1 |   0/403B960 |   0 |  0/403B960 |   0 |
++--------+------+---------+-----------+----+-------------+-----+------------+-----+
+[postgres@db2 ~]$

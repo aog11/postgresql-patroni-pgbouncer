@@ -1,4 +1,0 @@
-# Credit to lotjuh at https://stackoverflow.com/questions/58996471/ansible-gcp-iap-tunnel
----
-ansible_ssh_args: --tunnel-through-iap --zone={{ zone }} --no-user-output-enabled --quiet
-ansible_scp_extra_args: --tunnel-through-iap --zone={{ zone }} --quiet

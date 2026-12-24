@@ -1,4 +1,63 @@
+# Fail fast, before any host is touched, if a host runs an unsupported OS,
+# postgres_version is unsupported, or it differs from what an existing
+# cluster runs. Any failure aborts the whole run.
+- name: Preflight checks
+  hosts: all
+  vars_files:
+    - vars/main.yml
+  become: true
+  gather_facts: true
+  gather_subset: ['min']
+  strategy: linear
+  any_errors_fatal: true
+  tags: ['always']
+
+  tasks:
+    - name: Checking the operating system
+      assert:
+        that:
+          - ansible_os_family == 'RedHat'
+          - ansible_distribution not in ['Fedora', 'Amazon']
+          - ansible_distribution_major_version | int in os_supported_major_versions
+          - ansible_architecture in ['x86_64', 'aarch64']
+        fail_msg: >-
+          {{ ansible_distribution }} {{ ansible_distribution_version }} ({{ ansible_architecture }})
+          is not supported. Use a RHEL-family OS, major version
+          {{ os_supported_major_versions | join('/') }}, on x86_64 or aarch64.
+        quiet: true
+
+    - name: Checking that every PostgreSQL node also runs PgBouncer
+      assert:
+        that:
+          - (groups[pgbouncer_hosts_group_name] | default([]) | sort) == (groups[postgres_hosts_group_name] | default([]) | sort)
+        fail_msg: >-
+          {{ pgbouncer_hosts_group_name }} ({{ groups[pgbouncer_hosts_group_name] | default([]) | join(', ') }})
+          must contain the same hosts as {{ postgres_hosts_group_name }}
+          ({{ groups[postgres_hosts_group_name] | default([]) | join(', ') }}):
+          each PgBouncer connects to the PostgreSQL on its own node.
+        quiet: true
+      run_once: true
+
+    - name: Checking PostgreSQL version
+      include_role:
+        name: postgres-patroni
+        tasks_from: preflight
+      when: inventory_hostname in groups[postgres_hosts_group_name]
+
 - import_playbook: firewalld.yml
+
+- name: Add hosts entries
+  hosts: consul_servers
+  tasks:
+    - name: Add cluster hosts to /etc/hosts
+      blockinfile:
+        path: /etc/hosts
+        marker: "# {mark} ANSIBLE MANAGED: cluster hosts"
+        block: |
+          10.0.0.100 db1
+          10.0.0.101 db2
+          10.0.0.102 db3
+          10.0.0.120 haproxy
 
 - name: Consul installation
   hosts: consul_servers
@@ -7,8 +66,26 @@
   become: true
   tags: ['consul']
 
-  roles: 
+  roles:
     - name: consul
+
+# Restart Consul servers one at a time (only those whose package or config
+# changed on an already running agent) so the cluster never loses quorum.
+- name: Consul rolling restart
+  hosts: consul_servers
+  vars_files:
+    - vars/main.yml
+  become: true
+  gather_facts: false
+  serial: 1
+  tags: ['consul']
+
+  tasks:
+    - name: Restarting Consul when needed
+      include_role:
+        name: consul
+        tasks_from: rolling_restart
+      when: consul_restart_required | default(false) | bool
 
 - import_playbook: haproxy.yml
   tags: ['haproxy']
@@ -18,10 +95,19 @@
   vars_files:
     - vars/main.yml
   become: true
+  # Hosts must move in lockstep here: the maintenance-mode restart in
+  # post_tasks pauses the cluster once before any node restarts Patroni.
+  strategy: linear
   tags: ['postgres-patroni']
 
-  roles: 
+  roles:
     - name: postgres-patroni
+
+  post_tasks:
+    - name: Applying Patroni upgrades and unit changes
+      include_role:
+        name: postgres-patroni
+        tasks_from: restart_in_maintenance
 
 - name: PgBouncer installation
   hosts: pgbouncer_servers
@@ -30,5 +116,5 @@
   become: true
   tags: ['pgbouncer']
 
-  roles: 
+  roles:
     - name: pgbouncer

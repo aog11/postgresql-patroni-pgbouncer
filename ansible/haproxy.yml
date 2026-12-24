@@ -1,11 +1,20 @@
 ---
-- hosts: haproxy_server, postgres_servers, consul_servers
-  gather_facts: yes
+# Facts of these hosts are needed to render haproxy.cfg
+- name: Gathering facts of the backend hosts
+  hosts: haproxy_server, postgres_servers, consul_servers, pgbouncer_servers
+  gather_facts: true
 
 - name: HAProxy installation
   hosts: haproxy_server
   vars_files:
     - vars/main.yml
+
+  handlers:
+  - name: Reload haproxy
+    systemd:
+      name: haproxy
+      state: reloaded
+
   tasks:
   - name: Setting SELinux in Permissive mode
     selinux:
@@ -14,16 +23,19 @@
 
   - name: Installing HAProxy package
     dnf:
-      name: haproxy
-      state: latest
+      name: "{{ haproxy_package }}"
+      state: present
 
   - name: Copying haproxy.cfg
     template:
       src: haproxy.cfg.j2
       dest: /etc/haproxy/haproxy.cfg
       mode: "0644"
+      validate: haproxy -c -f %s
+    notify: Reload haproxy
 
-  - name: Restarting HAProxy service
+  - name: Starting and enabling HAProxy service
     systemd:
       name: haproxy
-      state: restarted
+      state: started
+      enabled: true

@@ -1,0 +1,50 @@
+---
+# Runs before anything is changed on any host (see the preflight play in deploy.yml).
+
+- name: Checking that the PostgreSQL version is supported
+  assert:
+    that:
+      - postgres_version | int in postgres_supported_versions
+    fail_msg: >-
+      postgres_version={{ postgres_version }} is not supported.
+      Use one of {{ postgres_supported_versions | join(', ') }}.
+    quiet: true
+  run_once: true
+
+# The deployed Patroni config is the source of truth for where this node's
+# data directory lives; reading it also covers data dirs from older versions.
+- name: Looking for an existing Patroni configuration
+  stat:
+    path: "{{ patroni_config_file }}"
+  register: preflight_patroni_cfg
+
+- name: Reading the existing Patroni configuration
+  slurp:
+    src: "{{ patroni_config_file }}"
+  register: preflight_patroni_cfg_content
+  when: preflight_patroni_cfg.stat.exists
+
+- name: Looking for the version of the existing data directory
+  stat:
+    path: "{{ (preflight_patroni_cfg_content.content | b64decode | from_yaml).postgresql.data_dir }}/PG_VERSION"
+  register: preflight_pg_version_file
+  when: preflight_patroni_cfg.stat.exists
+
+- name: Reading the version of the existing data directory
+  slurp:
+    src: "{{ preflight_pg_version_file.stat.path }}"
+  register: preflight_pg_version
+  when:
+    - preflight_patroni_cfg.stat.exists
+    - preflight_pg_version_file.stat.exists
+
+- name: Checking that postgres_version matches the existing cluster
+  assert:
+    that:
+      - (preflight_pg_version.content | b64decode | trim | int) == (postgres_version | int)
+    fail_msg: >-
+      This node already runs PostgreSQL {{ preflight_pg_version.content | b64decode | trim }}
+      but postgres_version is {{ postgres_version }}. Changing the variable does not
+      upgrade a cluster; set it back, or do a major upgrade (pg_upgrade) separately.
+    quiet: true
+  when: preflight_pg_version is not skipped

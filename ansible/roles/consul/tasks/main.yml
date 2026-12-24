@@ -1,42 +1,34 @@
 ---
 
-- name: Clearing /etc/yum.repos.d/hashicorp.repo
-  file:
-    path: /etc/yum.repos.d/hashicorp.repo
-    state: absent
-
-- name: Installing yum-utils package
-  package:
-    name: yum-utils
-    state: present
-
 - name: Adding HashiCorp Linux repository
-  command: yum-config-manager --add-repo "{{ hashicorp_repo_url }}"
+  get_url:
+    url: "{{ hashicorp_repo_url }}"
+    dest: /etc/yum.repos.d/hashicorp.repo
+    mode: "0644"
 
 - name: Installing Consul
   package:
-    name: consul
-    state: latest
+    name: "{{ consul_package }}"
+    state: present
+  register: consul_pkg
 
 - name: Copying consul config file
   template:
     src: consul-config.json.j2
     dest: /etc/consul.d/config.json
     mode: "0644"
+  register: consul_cfg
 
-- name: Installing unzip
-  package:
-    name: unzip
-    state: latest
-
-- name: Downloading consul-template binary
-  unarchive: 
-    src: "{{ consul_template_url }}"
-    dest: /usr/local/bin
-    remote_src: yes
-    mode: "0755"
-
-- name: Restarting Consul service
+- name: Starting and enabling Consul service
   systemd:
     name: consul
-    state: restarted
+    state: started
+    enabled: true
+  register: consul_start
+
+# A freshly started agent already runs with the new config, so a restart is
+# only needed when an already running agent got a new package or config.
+# The restart itself happens one node at a time in deploy.yml to keep quorum.
+- name: Flagging Consul for a rolling restart
+  set_fact:
+    consul_restart_required: "{{ (consul_pkg.changed or consul_cfg.changed) and not consul_start.changed }}"

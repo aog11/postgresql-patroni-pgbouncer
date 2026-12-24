@@ -1,0 +1,31 @@
+---
+# Earlier versions of this playbook ran consul-template to point PgBouncer at
+# the Patroni leader. It must be gone before pgbouncer.ini is written, or it
+# would overwrite the file with the leader's address again.
+
+- name: Checking for a consul-template service from earlier deployments
+  stat:
+    path: /etc/systemd/system/consul-template.service
+  register: consul_template_unit
+
+- name: Stopping and disabling consul-template
+  systemd:
+    name: consul-template
+    state: stopped
+    enabled: false
+  when: consul_template_unit.stat.exists
+
+- name: Removing consul-template files
+  file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/consul-template.service
+    - /etc/consul-template
+    - /opt/consul-template
+    - /usr/local/bin/consul-template
+
+- name: Reloading systemd after removing the consul-template unit
+  systemd:
+    daemon_reload: true
+  when: consul_template_unit.stat.exists

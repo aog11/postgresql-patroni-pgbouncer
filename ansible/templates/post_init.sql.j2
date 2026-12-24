@@ -1,0 +1,22 @@
+CREATE USER {{ postgres_dbadmin }} WITH PASSWORD '{{ postgres_dbadmin_password }}' SUPERUSER;
+
+CREATE USER {{ pgbouncer_user }} WITH PASSWORD '{{ pgbouncer_user_password }}';
+
+CREATE SCHEMA IF NOT EXISTS pgbouncer; 
+GRANT USAGE ON SCHEMA {{ pgbouncer_user }} to {{ pgbouncer_user }};
+
+CREATE OR REPLACE FUNCTION {{ pgbouncer_user }}.user_lookup(in i_username text, out uname text, out phash text)
+RETURNS record AS $$
+BEGIN
+    SELECT rolname, CASE WHEN rolvaliduntil < now() THEN NULL ELSE rolpassword END
+    FROM pg_authid
+    WHERE rolname=i_username AND rolcanlogin
+    INTO uname, phash;
+    RETURN;
+END;
+$$ LANGUAGE plpgsql
+   SECURITY DEFINER
+   -- Set a secure search_path: trusted schema(s), then 'pg_temp'.
+   SET search_path = pg_catalog, pg_temp;
+REVOKE ALL ON FUNCTION {{ pgbouncer_user }}.user_lookup(text) FROM public, {{ pgbouncer_user }};
+GRANT EXECUTE ON FUNCTION {{ pgbouncer_user }}.user_lookup(text) TO {{ pgbouncer_user }};

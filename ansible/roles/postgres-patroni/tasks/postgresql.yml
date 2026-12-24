@@ -1,33 +1,10 @@
 ---
 
-- name: "Installing PostgreSQL {{ postgres_version }} RPM key"
-  rpm_key:
-    state: present
-    key: "{{ postgres_rpm_key }}"
-
-- name: "Installing PostgreSQL {{ postgres_version }} repo"
-  package:
-    name: "{{ postgres_repo_url }}"
-    state: present
-
-- name: Disabling default postgresql module
-  copy:
-    dest: /etc/dnf/modules.d/postgresql.module
-    content: |
-      [postgresql]
-      name=postgresql
-      stream=
-      profiles=
-      state=disabled
-    mode: "0644"
-
 - name: "Installing PostgreSQL {{ postgres_version }} packages"
   package:
-    name: "{{ item }}"
+    name: "{{ postgres_packages }}"
     state: present
-    update_cache: yes
-  with_items:
-    - "{{ postgres_packages }}"
+    update_cache: true
 
 - name: Creating postgres data directory
   file:
