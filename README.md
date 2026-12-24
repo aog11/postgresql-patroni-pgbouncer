@@ -42,7 +42,7 @@ ansible-playbook -i inventory deploy.yml
 
 The PostgreSQL major version (default is 17) is set with `postgres_version` in `ansible/vars/main.yml` (supported: 14, 15, 16, 17, 18) or in the command line:
 ```
-ansible-playbook deploy.yml -e postgres_version=16
+ansible-playbook -i inventory deploy.yml -e postgres_version=16
 ```
 The version only applies to new clusters. If a node already has a data directory from another version, the preflight check stops the run before anything is changed; major upgrades have to be done separately with `pg_upgrade`.
 
