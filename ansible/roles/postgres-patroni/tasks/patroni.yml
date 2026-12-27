@@ -103,9 +103,10 @@
   changed_when: true
   run_once: true
 
-- name: Adding alias for patronicl
+- name: Adding alias for patronicl and logfile
   blockinfile:
     path: /var/lib/pgsql/.bash_profile
     marker: "# {mark} ANSIBLE MANAGED"
     block: |
       alias patronictl="patronictl -c {{ patroni_config_file }}"
+      export LOGFILE={{ postgres_log_dir }}/postgresql-$(date +%Y-%m-%d).log

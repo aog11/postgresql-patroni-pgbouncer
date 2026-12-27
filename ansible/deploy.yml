@@ -45,19 +45,20 @@
       when: inventory_hostname in groups[postgres_hosts_group_name]
 
 - import_playbook: firewalld.yml
+  tags: ['firewalld']
 
 - name: Add hosts entries
-  hosts: consul_servers
+  hosts: all
   tasks:
     - name: Add cluster hosts to /etc/hosts
       blockinfile:
         path: /etc/hosts
         marker: "# {mark} ANSIBLE MANAGED: cluster hosts"
         block: |
-          10.0.0.100 db1
-          10.0.0.101 db2
-          10.0.0.102 db3
-          10.0.0.120 haproxy
+          {% for h in groups['all'] if hostvars[h].ansible_host is defined %}
+          {{ hostvars[h].ansible_host }} {{ h }}
+          {% endfor %}
+  tags: ['hosts_entry']
 
 - name: Consul installation
   hosts: consul_servers
